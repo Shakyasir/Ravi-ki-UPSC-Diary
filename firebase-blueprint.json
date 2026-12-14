@@ -1,0 +1,475 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private UPSC aspirant profile, study mode settings, and daily hour targets.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "name": { "type": "string", "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 120 },
+        "mission": { "type": "string", "maxLength": 200 },
+        "tagline": { "type": "string", "maxLength": 300 },
+        "targetYear": { "type": "number" },
+        "firstAttemptYear": { "type": "number" },
+        "jobEndDate": { "type": "string", "maxLength": 20 },
+        "fullTimeStartDate": { "type": "string", "maxLength": 20 },
+        "dailyTargetJobHours": { "type": "number" },
+        "dailyTargetFullTimeHours": { "type": "number" },
+        "jobModeTargetHours": { "type": "number" },
+        "fullTimeTargetHours": { "type": "number" },
+        "currentMode": { "type": "string", "enum": ["JOB + UPSC", "FULL-TIME UPSC"] },
+        "sleepTargetHours": { "type": "number" },
+        "optionalSubject": { "type": "string", "maxLength": 120 },
+        "profilePhoto": { "type": "string", "maxLength": 65000 },
+        "manualModeOverride": { "type": "string", "enum": ["JOB + UPSC", "FULL-TIME UPSC", "AUTO"] },
+        "pwClassTiming": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "displayName", "targetYear", "createdAt", "updatedAt"]
+    },
+    "ScheduleItem": {
+      "title": "ScheduleItem",
+      "description": "Daily timetable slot for Job+UPSC or Full-Time preparation mode.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dayOfWeek": { "type": "string", "maxLength": 10 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "title": { "type": "string", "maxLength": 300 },
+        "durationHours": { "type": "number" },
+        "category": { "type": "string", "maxLength": 50 },
+        "isStudy": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "mode": { "type": "string", "enum": ["JOB + UPSC", "FULL-TIME UPSC", "BOTH"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "startTime", "endTime", "durationHours", "category", "isStudy", "completed", "mode", "createdAt", "updatedAt"]
+    },
+    "TodayTask": {
+      "title": "TodayTask",
+      "description": "Date-specific daily mission task for Today or Tomorrow planning.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "title": { "type": "string", "maxLength": 300 },
+        "durationHours": { "type": "number" },
+        "category": { "type": "string", "maxLength": 50 },
+        "completed": { "type": "boolean" },
+        "order": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "priority": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "date", "title", "durationHours", "category", "completed", "order", "createdAt", "updatedAt"]
+    },
+    "StudyEntry": {
+      "title": "StudyEntry",
+      "description": "Logged study session in the official UPSC Study Register.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "maxLength": 300 },
+        "studyType": { "type": "string", "maxLength": 50 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "durationHours": { "type": "number" },
+        "source": { "type": "string", "maxLength": 200 },
+        "book": { "type": "string", "maxLength": 200 },
+        "lecture": { "type": "string", "maxLength": 200 },
+        "revision": { "type": "boolean" },
+        "mcqCount": { "type": "number" },
+        "pyqCount": { "type": "number" },
+        "answerWritingCount": { "type": "number" },
+        "testCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Completed", "In Progress", "Planned"] },
+        "difficulty": { "type": "string", "enum": ["Easy", "Moderate", "Hard"] },
+        "notes": { "type": "string", "maxLength": 3000 },
+        "entryCreatedAt": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "date", "subject", "topic", "studyType", "durationHours", "status", "difficulty", "createdAt", "updatedAt"]
+    },
+    "SubjectItem": {
+      "title": "SubjectItem",
+      "description": "UPSC subject mastery and progress tracking record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 200 },
+        "paper": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "enum": ["GS", "Optional", "Other"] },
+        "studyHours": { "type": "number" },
+        "totalTopics": { "type": "number" },
+        "completedTopics": { "type": "number" },
+        "progressPercent": { "type": "number" },
+        "revisionCount": { "type": "number" },
+        "pyqCount": { "type": "number" },
+        "mcqCount": { "type": "number" },
+        "testCount": { "type": "number" },
+        "color": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "category", "studyHours", "totalTopics", "completedTopics", "createdAt", "updatedAt"]
+    },
+    "BookItem": {
+      "title": "BookItem",
+      "description": "NCERT, standard book, or resource reading progress.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 250 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "author": { "type": "string", "maxLength": 150 },
+        "type": { "type": "string", "maxLength": 50 },
+        "totalPages": { "type": "number" },
+        "completedPages": { "type": "number" },
+        "pagesRead": { "type": "number" },
+        "progressPercent": { "type": "number" },
+        "status": { "type": "string", "maxLength": 40 },
+        "revisionCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "subject", "totalPages", "progressPercent", "status", "createdAt", "updatedAt"]
+    },
+    "PYQItem": {
+      "title": "PYQItem",
+      "description": "UPSC Previous Year Question tracking entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "year": { "type": "number" },
+        "exam": { "type": "string", "enum": ["Prelims", "Mains"] },
+        "paper": { "type": "string", "maxLength": 80 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "maxLength": 250 },
+        "question": { "type": "string", "maxLength": 3000 },
+        "attempted": { "type": "boolean" },
+        "correct": { "type": "boolean" },
+        "status": { "type": "string", "maxLength": 30 },
+        "difficulty": { "type": "string", "maxLength": 30 },
+        "explanation": { "type": "string", "maxLength": 3000 },
+        "solutionNotes": { "type": "string", "maxLength": 3000 },
+        "revisionRequired": { "type": "boolean" },
+        "entryCreatedAt": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "year", "exam", "subject", "topic", "question", "createdAt", "updatedAt"]
+    },
+    "MCQEntry": {
+      "title": "MCQEntry",
+      "description": "Daily MCQ practice log with accuracy calculation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "maxLength": 250 },
+        "totalQuestions": { "type": "number" },
+        "correct": { "type": "number" },
+        "wrong": { "type": "number" },
+        "incorrect": { "type": "number" },
+        "skipped": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "source": { "type": "string", "maxLength": 200 },
+        "weakAreas": { "type": "string", "maxLength": 1500 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "date", "subject", "topic", "totalQuestions", "correct", "accuracy", "createdAt", "updatedAt"]
+    },
+    "TestEntry": {
+      "title": "TestEntry",
+      "description": "Sectional or full-length mock test analysis log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "testName": { "type": "string", "maxLength": 250 },
+        "date": { "type": "string", "maxLength": 20 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "testType": { "type": "string", "maxLength": 50 },
+        "totalQuestions": { "type": "number" },
+        "attempted": { "type": "number" },
+        "correct": { "type": "number" },
+        "wrong": { "type": "number" },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "percentage": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "rank": { "type": "string", "maxLength": 50 },
+        "timeTakenMinutes": { "type": "number" },
+        "mistakes": { "type": "string", "maxLength": 2000 },
+        "weakAreas": { "type": "string", "maxLength": 2000 },
+        "improvementNotes": { "type": "string", "maxLength": 2000 },
+        "analysisNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "testName", "date", "subject", "testType", "score", "maxScore", "percentage", "createdAt", "updatedAt"]
+    },
+    "AnswerWritingEntry": {
+      "title": "AnswerWritingEntry",
+      "description": "Mains answer writing practice entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "question": { "type": "string", "maxLength": 3000 },
+        "paper": { "type": "string", "maxLength": 80 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "maxLength": 250 },
+        "wordLimit": { "type": "number" },
+        "wordCount": { "type": "number" },
+        "wordsWritten": { "type": "number" },
+        "timeTakenMinutes": { "type": "number" },
+        "score": { "type": "number" },
+        "selfScore": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "modelAnswerReviewed": { "type": "boolean" },
+        "feedback": { "type": "string", "maxLength": 3000 },
+        "keyPointsIncluded": { "type": "array" },
+        "improvementNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "date", "question", "maxScore", "createdAt", "updatedAt"]
+    },
+    "DiaryEntry": {
+      "title": "DiaryEntry",
+      "description": "Personal daily UPSC reflection and journal entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "whatIStudied": { "type": "string", "maxLength": 4000 },
+        "whatILearned": { "type": "string", "maxLength": 4000 },
+        "whatICompleted": { "type": "string", "maxLength": 4000 },
+        "whatWentWell": { "type": "string", "maxLength": 4000 },
+        "whatCouldBeImproved": { "type": "string", "maxLength": 4000 },
+        "mistakesMade": { "type": "string", "maxLength": 4000 },
+        "howToImproveTomorrow": { "type": "string", "maxLength": 4000 },
+        "biggestAchievement": { "type": "string", "maxLength": 2000 },
+        "todaysLesson": { "type": "string", "maxLength": 4000 },
+        "mood": { "type": "string", "maxLength": 60 },
+        "thoughtsAndFeelings": { "type": "string", "maxLength": 6000 },
+        "tomorrowsPlan": { "type": "string", "maxLength": 3000 },
+        "quoteForToday": { "type": "string", "maxLength": 500 },
+        "overallRating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "date", "mood", "createdAt", "updatedAt"]
+    },
+    "GoalItem": {
+      "title": "GoalItem",
+      "description": "Short-term and long-term UPSC preparation goal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 300 },
+        "category": { "type": "string", "maxLength": 60 },
+        "targetValue": { "type": "string", "maxLength": 120 },
+        "currentValue": { "type": "string", "maxLength": 120 },
+        "deadline": { "type": "string", "maxLength": 30 },
+        "progressPercent": { "type": "number" },
+        "status": { "type": "string", "enum": ["Not Started", "In Progress", "Completed", "Delayed"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "category", "deadline", "progressPercent", "status", "createdAt", "updatedAt"]
+    },
+    "BacklogItem": {
+      "title": "BacklogItem",
+      "description": "Missed or overdue task rolled into Backlog recovery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "task": { "type": "string", "maxLength": 300 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "maxLength": 300 },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 60 },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "plannedDate": { "type": "string", "maxLength": 20 },
+        "missedDate": { "type": "string", "maxLength": 20 },
+        "cleared": { "type": "boolean" },
+        "deadline": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["Pending", "In Progress", "Resolved"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "originalTaskId": { "type": "string", "maxLength": 128 },
+        "entryCreatedAt": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "priority", "createdAt", "updatedAt"]
+    },
+    "RoadmapPhase": {
+      "title": "RoadmapPhase",
+      "description": "Annual UPSC 2026-2029 preparation roadmap phase and milestones.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "year": { "type": "number" },
+        "title": { "type": "string", "maxLength": 200 },
+        "phaseName": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 300 },
+        "focus": { "type": "string", "maxLength": 300 },
+        "focusPoints": { "type": "array" },
+        "timeframe": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "maxLength": 40 },
+        "progressPercent": { "type": "number" },
+        "isCurrent": { "type": "boolean" },
+        "goals": { "type": "array" },
+        "keyBooks": { "type": "array" },
+        "milestones": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "year", "phaseName", "progressPercent", "isCurrent", "createdAt", "updatedAt"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "Scheduled UPSC class, mock test, or revision calendar event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 300 },
+        "date": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "maxLength": 50 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["Scheduled", "Completed", "Missed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "date", "startTime", "endTime", "category", "status", "createdAt", "updatedAt"]
+    },
+    "DailyReview": {
+      "title": "DailyReview",
+      "description": "End-of-day UPSC study performance review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "targetHours": { "type": "number" },
+        "actualHours": { "type": "number" },
+        "achievementPercent": { "type": "number" },
+        "tasksCompleted": { "type": "number" },
+        "tasksTotal": { "type": "number" },
+        "whatWentWell": { "type": "string", "maxLength": 2000 },
+        "whatWentWrong": { "type": "string", "maxLength": 2000 },
+        "improvementsTomorrow": { "type": "string", "maxLength": 2000 },
+        "submittedAt": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "date", "targetHours", "actualHours", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preparation configuration scoped to the authenticated user ID."
+    },
+    "/users/{userId}/schedule/{itemId}": {
+      "schema": { "$ref": "#/entities/ScheduleItem" },
+      "description": "User's daily timetable slots."
+    },
+    "/users/{userId}/today_tasks/{itemId}": {
+      "schema": { "$ref": "#/entities/TodayTask" },
+      "description": "User's date-specific daily mission tasks."
+    },
+    "/users/{userId}/study_entries/{itemId}": {
+      "schema": { "$ref": "#/entities/StudyEntry" },
+      "description": "User's UPSC Study Register logs."
+    },
+    "/users/{userId}/subjects/{itemId}": {
+      "schema": { "$ref": "#/entities/SubjectItem" },
+      "description": "User's UPSC subject progress items."
+    },
+    "/users/{userId}/books/{itemId}": {
+      "schema": { "$ref": "#/entities/BookItem" },
+      "description": "User's books and study resources."
+    },
+    "/users/{userId}/pyqs/{itemId}": {
+      "schema": { "$ref": "#/entities/PYQItem" },
+      "description": "User's PYQ tracker entries."
+    },
+    "/users/{userId}/mcqs/{itemId}": {
+      "schema": { "$ref": "#/entities/MCQEntry" },
+      "description": "User's MCQ practice records."
+    },
+    "/users/{userId}/tests/{itemId}": {
+      "schema": { "$ref": "#/entities/TestEntry" },
+      "description": "User's mock test scores and analysis."
+    },
+    "/users/{userId}/answers/{itemId}": {
+      "schema": { "$ref": "#/entities/AnswerWritingEntry" },
+      "description": "User's Mains answer writing records."
+    },
+    "/users/{userId}/diary_entries/{itemId}": {
+      "schema": { "$ref": "#/entities/DiaryEntry" },
+      "description": "User's private daily diary reflections."
+    },
+    "/users/{userId}/goals/{itemId}": {
+      "schema": { "$ref": "#/entities/GoalItem" },
+      "description": "User's preparation goals."
+    },
+    "/users/{userId}/backlog/{itemId}": {
+      "schema": { "$ref": "#/entities/BacklogItem" },
+      "description": "User's missed tasks and backlog recovery items."
+    },
+    "/users/{userId}/roadmap/{itemId}": {
+      "schema": { "$ref": "#/entities/RoadmapPhase" },
+      "description": "User's UPSC 2026-2029 roadmap milestones."
+    },
+    "/users/{userId}/calendar_events/{itemId}": {
+      "schema": { "$ref": "#/entities/CalendarEvent" },
+      "description": "User's scheduled calendar events."
+    },
+    "/users/{userId}/daily_reviews/{itemId}": {
+      "schema": { "$ref": "#/entities/DailyReview" },
+      "description": "User's end-of-day study reviews."
+    }
+  }
+}

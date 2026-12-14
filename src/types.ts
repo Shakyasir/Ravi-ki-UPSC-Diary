@@ -367,9 +367,3 @@ export interface AppNotification {
   read: boolean;
 }
 
-export interface SupabaseConfig {
-  url: string;
-  anonKey: string;
-  isConnected: boolean;
-  lastSyncedAt?: string;
-}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0F172A"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="url(#bgGrad)" stroke="#334155" stroke-width="6"/>
+  <defs>
+    <linearGradient id="bgGrad" x1="40" y1="40" x2="472" y2="472" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="160" y1="116" x2="352" y2="396" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <!-- Open Diary Pages -->
+  <path d="M126 154C126 138 139 126 155 126H244C250.6 126 256 131.4 256 138V376C256 364 244 354 228 354H148C135.8 354 126 344.2 126 332V154Z" fill="#4F46E5" fill-opacity="0.95"/>
+  <path d="M386 154C386 138 373 126 357 126H268C261.4 126 256 131.4 256 138V376C256 364 268 354 284 354H364C376.2 354 386 344.2 386 332V154Z" fill="#6366F1" fill-opacity="0.95"/>
+  <!-- Spine Highlight -->
+  <rect x="252" y="134" width="8" height="238" rx="4" fill="#E0E7FF" fill-opacity="0.85"/>
+  <!-- Gold Crest Emblem -->
+  <circle cx="256" cy="240" r="64" fill="#0F172A" stroke="url(#goldGrad)" stroke-width="10"/>
+  <text x="256" y="264" text-anchor="middle" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="76" font-weight="900">R</text>
+  <!-- Bottom UPSC Ribbon -->
+  <rect x="176" y="388" width="160" height="36" rx="18" fill="url(#goldGrad)"/>
+  <text x="256" y="412" text-anchor="middle" fill="#0F172A" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="900" letter-spacing="3">UPSC 2029</text>
+</svg>

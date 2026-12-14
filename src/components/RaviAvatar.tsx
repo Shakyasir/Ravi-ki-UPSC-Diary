@@ -29,16 +29,35 @@ export const RaviAvatar: React.FC<RaviAvatarProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        const base64 = uploadEvent.target?.result as string;
-        if (base64) {
-          store.updateProfile({ profilePhoto: base64 });
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (uploadEvent) => {
+      const dataUrl = uploadEvent.target?.result as string;
+      if (!dataUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        const maxSize = 256;
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.78);
+          store.updateProfile({ profilePhoto: compressed.slice(0, 64000) });
+        } else {
+          store.updateProfile({ profilePhoto: dataUrl.slice(0, 64000) });
         }
       };
-      reader.readAsDataURL(file);
-    }
+      img.onerror = () => {
+        store.updateProfile({ profilePhoto: dataUrl.slice(0, 64000) });
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
   };
 
   return (

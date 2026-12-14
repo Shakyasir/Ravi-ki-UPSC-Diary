@@ -257,7 +257,7 @@ export const DailyDiaryView: React.FC = () => {
                     <Check className="w-4 h-4" /> Entry Saved to Storage!
                   </span>
                 ) : (
-                  'Entries autosave to localStorage & Supabase'
+                  'Entries autosave to local cache & Firebase Cloud'
                 )}
               </span>
 

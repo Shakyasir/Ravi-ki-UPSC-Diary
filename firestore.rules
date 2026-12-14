@@ -1,0 +1,676 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HELPERS ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || data[key] == null || data[key] is number;
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function isOptionalStringList(data, key, maxSize) {
+      return !(key in data) || data[key] == null || (
+        data[key] is list &&
+        data[key].size() <= maxSize &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    function isOptionalMapList(data, key, maxSize) {
+      return !(key in data) || data[key] == null || (
+        data[key] is list &&
+        data[key].size() <= maxSize &&
+        (data[key].size() == 0 || data[key][0] is map)
+      );
+    }
+
+    function hasImmutableBase(data, itemId) {
+      return data.ownerId == request.auth.uid &&
+        data.id == itemId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isImmutableUpdateValid() {
+      return incoming().ownerId == existing().ownerId &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+
+    function isValidUserProfile(data, userId) {
+      return data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() <= 120 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.targetYear is number && data.targetYear >= 2024 && data.targetYear <= 2045 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isOptionalString(data, 'email', 254) &&
+        isOptionalString(data, 'fullName', 120) &&
+        isOptionalString(data, 'role', 120) &&
+        isOptionalString(data, 'mission', 200) &&
+        isOptionalString(data, 'tagline', 300) &&
+        isOptionalNumber(data, 'firstAttemptYear') &&
+        isOptionalString(data, 'jobEndDate', 20) &&
+        isOptionalString(data, 'fullTimeStartDate', 20) &&
+        isOptionalNumber(data, 'dailyTargetJobHours') &&
+        isOptionalNumber(data, 'dailyTargetFullTimeHours') &&
+        isOptionalNumber(data, 'jobModeTargetHours') &&
+        isOptionalNumber(data, 'fullTimeTargetHours') &&
+        isOptionalString(data, 'currentMode', 30) &&
+        isOptionalNumber(data, 'sleepTargetHours') &&
+        isOptionalString(data, 'optionalSubject', 120) &&
+        isOptionalString(data, 'profilePhoto', 65000) &&
+        isOptionalString(data, 'manualModeOverride', 30) &&
+        isOptionalString(data, 'pwClassTiming', 100);
+    }
+
+    function isValidScheduleItem(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.dayOfWeek is string && data.dayOfWeek.size() <= 10 &&
+        data.startTime is string && data.startTime.size() <= 20 &&
+        data.endTime is string && data.endTime.size() <= 20 &&
+        data.title is string && data.title.size() <= 300 &&
+        data.durationHours is number && data.durationHours >= 0 && data.durationHours <= 24 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.isStudy is bool &&
+        data.completed is bool &&
+        data.mode is string && data.mode.size() <= 30 &&
+        isOptionalString(data, 'notes', 2000);
+    }
+
+    function isValidTodayTask(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.date is string && data.date.size() <= 20 &&
+        data.title is string && data.title.size() <= 300 &&
+        data.durationHours is number && data.durationHours >= 0 && data.durationHours <= 24 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.completed is bool &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        isOptionalString(data, 'notes', 2000) &&
+        isOptionalString(data, 'subject', 150) &&
+        isOptionalString(data, 'priority', 20) &&
+        isOptionalString(data, 'startTime', 20) &&
+        isOptionalString(data, 'endTime', 20) &&
+        isOptionalString(data, 'description', 2000);
+    }
+
+    function isValidStudyEntry(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.date is string && data.date.size() <= 20 &&
+        data.subject is string && data.subject.size() <= 150 &&
+        data.topic is string && data.topic.size() <= 300 &&
+        data.studyType is string && data.studyType.size() <= 50 &&
+        data.durationHours is number && data.durationHours >= 0 && data.durationHours <= 24 &&
+        data.status is string && data.status.size() <= 30 &&
+        data.difficulty is string && data.difficulty.size() <= 30 &&
+        isOptionalString(data, 'startTime', 20) &&
+        isOptionalString(data, 'endTime', 20) &&
+        isOptionalString(data, 'source', 200) &&
+        isOptionalString(data, 'book', 200) &&
+        isOptionalString(data, 'lecture', 200) &&
+        isOptionalBool(data, 'revision') &&
+        isOptionalNumber(data, 'mcqCount') &&
+        isOptionalNumber(data, 'pyqCount') &&
+        isOptionalNumber(data, 'answerWritingCount') &&
+        isOptionalNumber(data, 'testCount') &&
+        isOptionalString(data, 'notes', 3000) &&
+        isOptionalString(data, 'entryCreatedAt', 50);
+    }
+
+    function isValidSubjectItem(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.name is string && data.name.size() <= 200 &&
+        data.category is string && data.category.size() <= 30 &&
+        data.studyHours is number && data.studyHours >= 0 &&
+        data.totalTopics is number && data.totalTopics >= 0 &&
+        data.completedTopics is number && data.completedTopics >= 0 &&
+        isOptionalString(data, 'paper', 80) &&
+        isOptionalNumber(data, 'progressPercent') &&
+        isOptionalNumber(data, 'revisionCount') &&
+        isOptionalNumber(data, 'pyqCount') &&
+        isOptionalNumber(data, 'mcqCount') &&
+        isOptionalNumber(data, 'testCount') &&
+        isOptionalString(data, 'color', 40) &&
+        isOptionalString(data, 'description', 1000);
+    }
+
+    function isValidBookItem(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.name is string && data.name.size() <= 250 &&
+        data.subject is string && data.subject.size() <= 150 &&
+        data.totalPages is number && data.totalPages >= 0 &&
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        data.status is string && data.status.size() <= 40 &&
+        isOptionalString(data, 'author', 150) &&
+        isOptionalString(data, 'type', 50) &&
+        isOptionalNumber(data, 'completedPages') &&
+        isOptionalNumber(data, 'pagesRead') &&
+        isOptionalNumber(data, 'revisionCount') &&
+        isOptionalString(data, 'notes', 2000);
+    }
+
+    function isValidPYQItem(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.year is number && data.year >= 1979 && data.year <= 2040 &&
+        data.exam is string && data.exam.size() <= 20 &&
+        data.subject is string && data.subject.size() <= 150 &&
+        data.topic is string && data.topic.size() <= 250 &&
+        data.question is string && data.question.size() <= 3000 &&
+        isOptionalString(data, 'paper', 80) &&
+        isOptionalBool(data, 'attempted') &&
+        isOptionalBool(data, 'correct') &&
+        isOptionalString(data, 'status', 30) &&
+        isOptionalString(data, 'difficulty', 30) &&
+        isOptionalString(data, 'explanation', 3000) &&
+        isOptionalString(data, 'solutionNotes', 3000) &&
+        isOptionalBool(data, 'revisionRequired') &&
+        isOptionalString(data, 'entryCreatedAt', 50);
+    }
+
+    function isValidMCQEntry(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.date is string && data.date.size() <= 20 &&
+        data.subject is string && data.subject.size() <= 150 &&
+        data.topic is string && data.topic.size() <= 250 &&
+        data.totalQuestions is number && data.totalQuestions >= 0 &&
+        data.correct is number && data.correct >= 0 &&
+        data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+        isOptionalNumber(data, 'wrong') &&
+        isOptionalNumber(data, 'incorrect') &&
+        isOptionalNumber(data, 'skipped') &&
+        isOptionalString(data, 'source', 200) &&
+        isOptionalString(data, 'weakAreas', 1500) &&
+        isOptionalString(data, 'notes', 2000);
+    }
+
+    function isValidTestEntry(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.testName is string && data.testName.size() <= 250 &&
+        data.date is string && data.date.size() <= 20 &&
+        data.subject is string && data.subject.size() <= 150 &&
+        data.testType is string && data.testType.size() <= 50 &&
+        data.score is number &&
+        data.maxScore is number && data.maxScore >= 0 &&
+        data.percentage is number &&
+        isOptionalNumber(data, 'totalQuestions') &&
+        isOptionalNumber(data, 'attempted') &&
+        isOptionalNumber(data, 'correct') &&
+        isOptionalNumber(data, 'wrong') &&
+        isOptionalNumber(data, 'accuracy') &&
+        isOptionalString(data, 'rank', 50) &&
+        isOptionalNumber(data, 'timeTakenMinutes') &&
+        isOptionalString(data, 'mistakes', 2000) &&
+        isOptionalString(data, 'weakAreas', 2000) &&
+        isOptionalString(data, 'improvementNotes', 2000) &&
+        isOptionalString(data, 'analysisNotes', 2000);
+    }
+
+    function isValidAnswerWritingEntry(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.date is string && data.date.size() <= 20 &&
+        data.question is string && data.question.size() <= 3000 &&
+        data.maxScore is number && data.maxScore >= 0 &&
+        isOptionalString(data, 'paper', 80) &&
+        isOptionalString(data, 'subject', 150) &&
+        isOptionalString(data, 'topic', 250) &&
+        isOptionalNumber(data, 'wordLimit') &&
+        isOptionalNumber(data, 'wordCount') &&
+        isOptionalNumber(data, 'wordsWritten') &&
+        isOptionalNumber(data, 'timeTakenMinutes') &&
+        isOptionalNumber(data, 'score') &&
+        isOptionalNumber(data, 'selfScore') &&
+        isOptionalBool(data, 'modelAnswerReviewed') &&
+        isOptionalString(data, 'feedback', 3000) &&
+        isOptionalStringList(data, 'keyPointsIncluded', 30) &&
+        isOptionalString(data, 'improvementNotes', 2000);
+    }
+
+    function isValidDiaryEntry(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.date is string && data.date.size() <= 20 &&
+        data.mood is string && data.mood.size() <= 60 &&
+        isOptionalString(data, 'whatIStudied', 4000) &&
+        isOptionalString(data, 'whatILearned', 4000) &&
+        isOptionalString(data, 'whatICompleted', 4000) &&
+        isOptionalString(data, 'whatWentWell', 4000) &&
+        isOptionalString(data, 'whatCouldBeImproved', 4000) &&
+        isOptionalString(data, 'mistakesMade', 4000) &&
+        isOptionalString(data, 'howToImproveTomorrow', 4000) &&
+        isOptionalString(data, 'biggestAchievement', 2000) &&
+        isOptionalString(data, 'todaysLesson', 4000) &&
+        isOptionalString(data, 'thoughtsAndFeelings', 6000) &&
+        isOptionalString(data, 'tomorrowsPlan', 3000) &&
+        isOptionalString(data, 'quoteForToday', 500) &&
+        isOptionalNumber(data, 'overallRating');
+    }
+
+    function isValidGoalItem(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.title is string && data.title.size() <= 300 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.deadline is string && data.deadline.size() <= 30 &&
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        data.status is string && data.status.size() <= 30 &&
+        isOptionalString(data, 'targetValue', 120) &&
+        isOptionalString(data, 'currentValue', 120) &&
+        isOptionalString(data, 'notes', 2000);
+    }
+
+    function isValidBacklogItem(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.priority is string && data.priority.size() <= 20 &&
+        isOptionalString(data, 'task', 300) &&
+        isOptionalString(data, 'subject', 150) &&
+        isOptionalString(data, 'topic', 300) &&
+        isOptionalString(data, 'reason', 1000) &&
+        isOptionalString(data, 'category', 60) &&
+        isOptionalString(data, 'plannedDate', 20) &&
+        isOptionalString(data, 'missedDate', 20) &&
+        isOptionalBool(data, 'cleared') &&
+        isOptionalString(data, 'deadline', 20) &&
+        isOptionalString(data, 'status', 30) &&
+        isOptionalString(data, 'notes', 2000) &&
+        isOptionalString(data, 'originalTaskId', 128) &&
+        isOptionalString(data, 'entryCreatedAt', 50);
+    }
+
+    function isValidRoadmapPhase(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.year is number && data.year >= 2024 && data.year <= 2045 &&
+        data.phaseName is string && data.phaseName.size() <= 200 &&
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        data.isCurrent is bool &&
+        isOptionalString(data, 'title', 200) &&
+        isOptionalString(data, 'subtitle', 300) &&
+        isOptionalString(data, 'focus', 300) &&
+        isOptionalStringList(data, 'focusPoints', 30) &&
+        isOptionalString(data, 'timeframe', 100) &&
+        isOptionalString(data, 'status', 40) &&
+        isOptionalStringList(data, 'goals', 30) &&
+        isOptionalStringList(data, 'keyBooks', 30) &&
+        isOptionalMapList(data, 'milestones', 50) &&
+        isOptionalString(data, 'notes', 2000);
+    }
+
+    function isValidCalendarEvent(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.title is string && data.title.size() <= 300 &&
+        data.date is string && data.date.size() <= 20 &&
+        data.startTime is string && data.startTime.size() <= 20 &&
+        data.endTime is string && data.endTime.size() <= 20 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.status is string && data.status.size() <= 30 &&
+        isOptionalString(data, 'description', 2000);
+    }
+
+    function isValidDailyReview(data, itemId) {
+      return hasImmutableBase(data, itemId) &&
+        data.date is string && data.date.size() <= 20 &&
+        data.targetHours is number && data.targetHours >= 0 && data.targetHours <= 24 &&
+        data.actualHours is number && data.actualHours >= 0 && data.actualHours <= 24 &&
+        isOptionalNumber(data, 'achievementPercent') &&
+        isOptionalNumber(data, 'tasksCompleted') &&
+        isOptionalNumber(data, 'tasksTotal') &&
+        isOptionalString(data, 'whatWentWell', 2000) &&
+        isOptionalString(data, 'whatWentWrong', 2000) &&
+        isOptionalString(data, 'improvementsTomorrow', 2000) &&
+        isOptionalString(data, 'submittedAt', 50);
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    match /users/{userId} {
+      // PII-strict: only the authenticated, verified owner can read their own profile
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().keys().hasAll(['ownerId', 'name', 'displayName', 'targetYear', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'email', 'name', 'displayName', 'fullName', 'role', 'mission', 'tagline',
+          'targetYear', 'firstAttemptYear', 'jobEndDate', 'fullTimeStartDate',
+          'dailyTargetJobHours', 'dailyTargetFullTimeHours', 'jobModeTargetHours', 'fullTimeTargetHours',
+          'currentMode', 'sleepTargetHours', 'optionalSubject', 'profilePhoto',
+          'manualModeOverride', 'pwClassTiming', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'name', 'displayName', 'fullName', 'role', 'mission', 'tagline',
+          'targetYear', 'firstAttemptYear', 'jobEndDate', 'fullTimeStartDate',
+          'dailyTargetJobHours', 'dailyTargetFullTimeHours', 'jobModeTargetHours', 'fullTimeTargetHours',
+          'currentMode', 'sleepTargetHours', 'optionalSubject', 'profilePhoto',
+          'manualModeOverride', 'pwClassTiming', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // 1. Daily Schedule
+      match /schedule/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidScheduleItem(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'dayOfWeek', 'startTime', 'endTime', 'title', 'durationHours', 'category', 'isStudy', 'completed', 'mode', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'dayOfWeek', 'startTime', 'endTime', 'title', 'durationHours', 'category', 'isStudy', 'completed', 'mode', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidScheduleItem(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['dayOfWeek', 'startTime', 'endTime', 'title', 'durationHours', 'category', 'isStudy', 'completed', 'mode', 'notes', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 2. Today's Mission Tasks
+      match /today_tasks/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidTodayTask(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'date', 'title', 'durationHours', 'category', 'completed', 'order', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'date', 'title', 'durationHours', 'category', 'completed', 'order', 'notes', 'subject', 'priority', 'startTime', 'endTime', 'description', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidTodayTask(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['date', 'title', 'durationHours', 'category', 'completed', 'order', 'notes', 'subject', 'priority', 'startTime', 'endTime', 'description', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 3. Study Register Entries
+      match /study_entries/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidStudyEntry(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'date', 'subject', 'topic', 'studyType', 'durationHours', 'status', 'difficulty', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'date', 'subject', 'topic', 'studyType', 'startTime', 'endTime', 'durationHours', 'source', 'book', 'lecture', 'revision', 'mcqCount', 'pyqCount', 'answerWritingCount', 'testCount', 'status', 'difficulty', 'notes', 'entryCreatedAt', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidStudyEntry(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['date', 'subject', 'topic', 'studyType', 'startTime', 'endTime', 'durationHours', 'source', 'book', 'lecture', 'revision', 'mcqCount', 'pyqCount', 'answerWritingCount', 'testCount', 'status', 'difficulty', 'notes', 'entryCreatedAt', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 4. Subjects
+      match /subjects/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidSubjectItem(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'name', 'category', 'studyHours', 'totalTopics', 'completedTopics', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'name', 'paper', 'category', 'studyHours', 'totalTopics', 'completedTopics', 'progressPercent', 'revisionCount', 'pyqCount', 'mcqCount', 'testCount', 'color', 'description', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidSubjectItem(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'paper', 'category', 'studyHours', 'totalTopics', 'completedTopics', 'progressPercent', 'revisionCount', 'pyqCount', 'mcqCount', 'testCount', 'color', 'description', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 5. Books & Resources
+      match /books/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidBookItem(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'name', 'subject', 'totalPages', 'progressPercent', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'name', 'subject', 'author', 'type', 'totalPages', 'completedPages', 'pagesRead', 'progressPercent', 'status', 'revisionCount', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidBookItem(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subject', 'author', 'type', 'totalPages', 'completedPages', 'pagesRead', 'progressPercent', 'status', 'revisionCount', 'notes', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 6. PYQs
+      match /pyqs/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidPYQItem(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'year', 'exam', 'subject', 'topic', 'question', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'year', 'exam', 'paper', 'subject', 'topic', 'question', 'attempted', 'correct', 'status', 'difficulty', 'explanation', 'solutionNotes', 'revisionRequired', 'entryCreatedAt', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidPYQItem(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['year', 'exam', 'paper', 'subject', 'topic', 'question', 'attempted', 'correct', 'status', 'difficulty', 'explanation', 'solutionNotes', 'revisionRequired', 'entryCreatedAt', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 7. MCQs
+      match /mcqs/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidMCQEntry(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'date', 'subject', 'topic', 'totalQuestions', 'correct', 'accuracy', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'date', 'subject', 'topic', 'totalQuestions', 'correct', 'wrong', 'incorrect', 'skipped', 'accuracy', 'source', 'weakAreas', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidMCQEntry(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['date', 'subject', 'topic', 'totalQuestions', 'correct', 'wrong', 'incorrect', 'skipped', 'accuracy', 'source', 'weakAreas', 'notes', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 8. Tests & Mocks
+      match /tests/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidTestEntry(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'testName', 'date', 'subject', 'testType', 'score', 'maxScore', 'percentage', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'testName', 'date', 'subject', 'testType', 'totalQuestions', 'attempted', 'correct', 'wrong', 'score', 'maxScore', 'percentage', 'accuracy', 'rank', 'timeTakenMinutes', 'mistakes', 'weakAreas', 'improvementNotes', 'analysisNotes', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidTestEntry(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['testName', 'date', 'subject', 'testType', 'totalQuestions', 'attempted', 'correct', 'wrong', 'score', 'maxScore', 'percentage', 'accuracy', 'rank', 'timeTakenMinutes', 'mistakes', 'weakAreas', 'improvementNotes', 'analysisNotes', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 9. Answer Writing
+      match /answers/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidAnswerWritingEntry(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'date', 'question', 'maxScore', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'date', 'question', 'paper', 'subject', 'topic', 'wordLimit', 'wordCount', 'wordsWritten', 'timeTakenMinutes', 'score', 'selfScore', 'maxScore', 'modelAnswerReviewed', 'feedback', 'keyPointsIncluded', 'improvementNotes', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidAnswerWritingEntry(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['date', 'question', 'paper', 'subject', 'topic', 'wordLimit', 'wordCount', 'wordsWritten', 'timeTakenMinutes', 'score', 'selfScore', 'maxScore', 'modelAnswerReviewed', 'feedback', 'keyPointsIncluded', 'improvementNotes', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 10. Daily Diary Entries
+      match /diary_entries/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidDiaryEntry(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'date', 'mood', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'date', 'whatIStudied', 'whatILearned', 'whatICompleted', 'whatWentWell', 'whatCouldBeImproved', 'mistakesMade', 'howToImproveTomorrow', 'biggestAchievement', 'todaysLesson', 'mood', 'thoughtsAndFeelings', 'tomorrowsPlan', 'quoteForToday', 'overallRating', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidDiaryEntry(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['date', 'whatIStudied', 'whatILearned', 'whatICompleted', 'whatWentWell', 'whatCouldBeImproved', 'mistakesMade', 'howToImproveTomorrow', 'biggestAchievement', 'todaysLesson', 'mood', 'thoughtsAndFeelings', 'tomorrowsPlan', 'quoteForToday', 'overallRating', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 11. Goals
+      match /goals/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidGoalItem(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'title', 'category', 'deadline', 'progressPercent', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'title', 'category', 'targetValue', 'currentValue', 'deadline', 'progressPercent', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidGoalItem(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'targetValue', 'currentValue', 'deadline', 'progressPercent', 'status', 'notes', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 12. Backlog
+      match /backlog/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidBacklogItem(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'priority', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'task', 'subject', 'topic', 'reason', 'category', 'priority', 'plannedDate', 'missedDate', 'cleared', 'deadline', 'status', 'notes', 'originalTaskId', 'entryCreatedAt', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidBacklogItem(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['task', 'subject', 'topic', 'reason', 'category', 'priority', 'plannedDate', 'missedDate', 'cleared', 'deadline', 'status', 'notes', 'originalTaskId', 'entryCreatedAt', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 13. Roadmap Phases
+      match /roadmap/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidRoadmapPhase(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'year', 'phaseName', 'progressPercent', 'isCurrent', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'year', 'title', 'phaseName', 'subtitle', 'focus', 'focusPoints', 'timeframe', 'status', 'progressPercent', 'isCurrent', 'goals', 'keyBooks', 'milestones', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidRoadmapPhase(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['year', 'title', 'phaseName', 'subtitle', 'focus', 'focusPoints', 'timeframe', 'status', 'progressPercent', 'isCurrent', 'goals', 'keyBooks', 'milestones', 'notes', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 14. Calendar Events
+      match /calendar_events/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidCalendarEvent(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'title', 'date', 'startTime', 'endTime', 'category', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'title', 'date', 'startTime', 'endTime', 'category', 'description', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidCalendarEvent(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'startTime', 'endTime', 'category', 'description', 'status', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+
+      // 15. Daily Reviews
+      match /daily_reviews/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          isValidDailyReview(incoming(), itemId) &&
+          incoming().keys().hasAll(['id', 'ownerId', 'date', 'targetHours', 'actualHours', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['id', 'ownerId', 'date', 'targetHours', 'actualHours', 'achievementPercent', 'tasksCompleted', 'tasksTotal', 'whatWentWell', 'whatWentWrong', 'improvementsTomorrow', 'submittedAt', 'createdAt', 'updatedAt']) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidDailyReview(incoming(), itemId) &&
+          isImmutableUpdateValid() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['date', 'targetHours', 'actualHours', 'achievementPercent', 'tasksCompleted', 'tasksTotal', 'whatWentWell', 'whatWentWrong', 'improvementsTomorrow', 'submittedAt', 'updatedAt']) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(itemId) && parentUserExists(userId);
+      }
+    }
+  }
+}

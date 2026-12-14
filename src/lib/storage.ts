@@ -38,8 +38,10 @@ import {
   DEFAULT_DIARY_ENTRIES
 } from './constants';
 import {
-  fetchUserDataFromSupabase,
-  migrateLocalDataToSupabase,
+  ensureUserProfileDoc,
+  fetchUserDataFromFirebase,
+  backupLocalDataToFirebase,
+  clearFirebaseSyncCache,
   syncUpsertProfile,
   syncUpsertStudyEntry,
   syncDeleteStudyEntry,
@@ -65,9 +67,11 @@ import {
   syncDeleteGoal,
   syncUpsertBacklog,
   syncDeleteBacklog,
+  syncUpsertRoadmapPhase,
   syncUpsertCalendarEvent,
   syncDeleteCalendarEvent,
-} from './supabaseSync';
+  syncUpsertDailyReview,
+} from './firebaseSync';
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -83,7 +87,7 @@ export function subscribeToStore(listener: Listener) {
   };
 }
 
-// Current active Supabase authenticated user ID
+// Current active Firebase authenticated user ID
 let currentUserId: string | null = null;
 
 // Unique ID generator with timestamp and high-entropy random suffix
@@ -259,11 +263,13 @@ export const store = {
     return subscribeToStore(listener);
   },
 
-  // 0. User & Supabase Session Management
+  // 0. User & Firebase Session Management
   setCurrentUser(userId: string | null) {
     currentUserId = userId;
     if (userId) {
       this.syncWithCloud(userId);
+    } else {
+      clearFirebaseSyncCache();
     }
   },
 
@@ -276,65 +282,62 @@ export const store = {
     if (!uid) return;
 
     try {
-      const cloudData = await fetchUserDataFromSupabase(uid);
+      await ensureUserProfileDoc(uid, this.getProfile());
+      const cloudData = await fetchUserDataFromFirebase(uid);
       if (cloudData) {
-        const hasCloudRecords = 
-          (cloudData.studyEntries && cloudData.studyEntries.length > 0) ||
-          (cloudData.subjects && cloudData.subjects.length > 0) ||
-          Boolean(cloudData.profile);
-
-        const isMigrated = typeof window !== 'undefined' && localStorage.getItem(`ravi_upsc_migrated_${uid}`) === 'true';
-
-        // If user has no records in Supabase yet, safely migrate existing browser data
-        if (!hasCloudRecords && !isMigrated) {
-          const localPayload = {
-            profile: this.getProfile(),
-            schedule: this.getSchedule(),
-            todayTasks: this.getAllTasks(),
-            studyEntries: this.getStudyEntries(),
-            subjects: this.getSubjects(),
-            books: this.getBooks(),
-            pyqs: this.getPYQs(),
-            mcqs: this.getMCQs(),
-            tests: this.getTests(),
-            answers: this.getAnswers(),
-            diaryEntries: this.getDiaryEntries(),
-            goals: this.getGoals(),
-            backlog: this.getBacklog(),
-            calendarEvents: this.getCalendarEvents()
-          };
-          const res = await migrateLocalDataToSupabase(uid, localPayload);
-          if (res.success && typeof window !== 'undefined') {
-            localStorage.setItem(`ravi_upsc_migrated_${uid}`, 'true');
-          }
-        } else if (hasCloudRecords) {
-          // Hydrate in-memory state from cloud data
-          if (cloudData.profile) {
-            setStored('profile', {
-              ...this.getProfile(),
-              ...cloudData.profile,
-              displayName: 'IAS Ravi Ji'
-            });
-          }
-          if (cloudData.schedule && cloudData.schedule.length > 0) setStored('schedule', cloudData.schedule);
-          if (cloudData.todayTasks && cloudData.todayTasks.length > 0) setStored('today_tasks', cloudData.todayTasks);
-          if (cloudData.studyEntries) setStored('study_entries', cloudData.studyEntries);
-          if (cloudData.subjects && cloudData.subjects.length > 0) setStored('subjects', cloudData.subjects);
-          if (cloudData.books && cloudData.books.length > 0) setStored('books', cloudData.books);
-          if (cloudData.pyqs && cloudData.pyqs.length > 0) setStored('pyqs', cloudData.pyqs);
-          if (cloudData.mcqs && cloudData.mcqs.length > 0) setStored('mcqs', cloudData.mcqs);
-          if (cloudData.tests && cloudData.tests.length > 0) setStored('tests', cloudData.tests);
-          if (cloudData.answers && cloudData.answers.length > 0) setStored('answers', cloudData.answers);
-          if (cloudData.diaryEntries && cloudData.diaryEntries.length > 0) setStored('diary_entries', cloudData.diaryEntries);
-          if (cloudData.goals && cloudData.goals.length > 0) setStored('goals', cloudData.goals);
-          if (cloudData.backlog && cloudData.backlog.length > 0) setStored('backlog', cloudData.backlog);
-          if (cloudData.calendarEvents && cloudData.calendarEvents.length > 0) setStored('calendar_events', cloudData.calendarEvents);
-          notify();
+        if (cloudData.profile) {
+          setStored('profile', {
+            ...this.getProfile(),
+            ...cloudData.profile,
+            displayName: 'IAS Ravi Ji'
+          });
         }
+        if (cloudData.schedule && cloudData.schedule.length > 0) setStored('schedule', cloudData.schedule);
+        if (cloudData.todayTasks && cloudData.todayTasks.length > 0) setStored('today_tasks', cloudData.todayTasks);
+        if (cloudData.studyEntries && cloudData.studyEntries.length > 0) setStored('study_entries', cloudData.studyEntries);
+        if (cloudData.subjects && cloudData.subjects.length > 0) setStored('subjects', cloudData.subjects);
+        if (cloudData.books && cloudData.books.length > 0) setStored('books', cloudData.books);
+        if (cloudData.pyqs && cloudData.pyqs.length > 0) setStored('pyqs', cloudData.pyqs);
+        if (cloudData.mcqs && cloudData.mcqs.length > 0) setStored('mcqs', cloudData.mcqs);
+        if (cloudData.tests && cloudData.tests.length > 0) setStored('tests', cloudData.tests);
+        if (cloudData.answers && cloudData.answers.length > 0) setStored('answers', cloudData.answers);
+        if (cloudData.diaryEntries && cloudData.diaryEntries.length > 0) setStored('diary_entries', cloudData.diaryEntries);
+        if (cloudData.goals && cloudData.goals.length > 0) setStored('goals', cloudData.goals);
+        if (cloudData.backlog && cloudData.backlog.length > 0) setStored('backlog', cloudData.backlog);
+        if (cloudData.roadmap && cloudData.roadmap.length > 0) setStored('roadmap', cloudData.roadmap);
+        if (cloudData.calendarEvents && cloudData.calendarEvents.length > 0) setStored('calendar_events', cloudData.calendarEvents);
+        if (cloudData.dailyReviews && cloudData.dailyReviews.length > 0) setStored('daily_reviews', cloudData.dailyReviews);
+        notify();
       }
     } catch (e) {
-      console.error('Error during cloud sync:', e);
+      console.error('Error during Firebase cloud sync:', e);
     }
+  },
+
+  async backupAllToFirebase(userIdParam?: string): Promise<{ success: boolean; count: number }> {
+    const uid = userIdParam || currentUserId;
+    if (!uid) return { success: false, count: 0 };
+
+    const localPayload = {
+      profile: this.getProfile(),
+      schedule: this.getSchedule(),
+      todayTasks: this.getAllTasks(),
+      studyEntries: this.getStudyEntries(),
+      subjects: this.getSubjects(),
+      books: this.getBooks(),
+      pyqs: this.getPYQs(),
+      mcqs: this.getMCQs(),
+      tests: this.getTests(),
+      answers: this.getAnswers(),
+      diaryEntries: this.getDiaryEntries(),
+      goals: this.getGoals(),
+      backlog: this.getBacklog(),
+      roadmap: this.getRoadmap(),
+      calendarEvents: this.getCalendarEvents(),
+      dailyReviews: this.getDailyReviews(),
+    };
+
+    return backupLocalDataToFirebase(uid, localPayload);
   },
 
   // 1. Profile
@@ -1047,6 +1050,10 @@ export const store = {
   updateRoadmapPhase(year: number, updates: Partial<RoadmapPhase>): void {
     const roadmap = this.getRoadmap().map(r => r.year === year ? { ...r, ...updates } : r);
     setStored('roadmap', roadmap);
+    const updatedPhase = roadmap.find(r => r.year === year);
+    if (updatedPhase && currentUserId) {
+      syncUpsertRoadmapPhase(updatedPhase, currentUserId, this.getProfile());
+    }
   },
   toggleMilestone(year: number, milestoneId: string): void {
     const roadmap = this.getRoadmap().map(r => {
@@ -1060,6 +1067,10 @@ export const store = {
       return r;
     });
     setStored('roadmap', roadmap);
+    const updatedPhase = roadmap.find(r => r.year === year);
+    if (updatedPhase && currentUserId) {
+      syncUpsertRoadmapPhase(updatedPhase, currentUserId, this.getProfile());
+    }
   },
 
   // 15. Calendar Events
@@ -1127,6 +1138,9 @@ export const store = {
       submittedAt: new Date().toISOString()
     };
     setStored('daily_reviews', [newRev, ...reviews.filter(r => r.date !== review.date)]);
+    if (currentUserId) {
+      syncUpsertDailyReview(newRev, currentUserId, this.getProfile());
+    }
     return newRev;
   },
 
